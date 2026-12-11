@@ -19,7 +19,6 @@ use GuzzleHttp\Command\Guzzle\Description;
 use GuzzleHttp\Command\Guzzle\GuzzleClient;
 use GuzzleHttp\Command\Result;
 use GuzzleHttp\HandlerStack;
-use function GuzzleHttp\json_decode;
 use GuzzleHttp\Middleware;
 use Monolog\Logger;
 use Psr\Http\Message\ResponseInterface;
@@ -170,9 +169,11 @@ class DiscordClient
      */
     private function buildDescriptions(Client $client)
     {
-        $description = \GuzzleHttp\json_decode(
+        $description = json_decode(
             file_get_contents(__DIR__.'/Resources/service_description-v'.$this->options['version'].'.json'),
-            true
+            true,
+            512,
+            JSON_THROW_ON_ERROR
         );
 
         $base = [
@@ -222,7 +223,7 @@ class DiscordClient
                     $content = '{}';
                 }
 
-                return new Result(json_decode($content, true));
+                return new Result(json_decode($content, true, 512, JSON_THROW_ON_ERROR));
             } catch (\Exception $e) {
                 dump($response->getBody()->__toString());
 
@@ -233,7 +234,7 @@ class DiscordClient
         // attempt to deserialize into JSON only if there is a content in the response
         $data = null;
         if ($response->getStatusCode() !== 204) {
-            $data = json_decode($response->getBody()->__toString());
+            $data = json_decode($response->getBody()->__toString(), false, 512, JSON_THROW_ON_ERROR);
         }
 
         list($responseType, $array) = $this->getResponseType($command->getName(), $operation);
@@ -248,7 +249,7 @@ class DiscordClient
         );
 
         if (!class_exists($class)) {
-            return new Result($data);
+            return is_array($data) ? new Result($data) : new MappedResult($data);
         }
         if ($data === null) {
             return new Result([]);
@@ -258,15 +259,15 @@ class DiscordClient
         $mapper->bStrictNullTypes = false;
 
         if ($array) {
-            return array_map(
+            return new MappedResult(array_map(
                 function ($item) use ($class, $mapper) {
                     return $mapper->map($item, new $class());
                 },
                 $data
-            );
+            ));
         }
 
-        return $mapper->map($data, new $class());
+        return new MappedResult($mapper->map($data, new $class()));
     }
 
     /**

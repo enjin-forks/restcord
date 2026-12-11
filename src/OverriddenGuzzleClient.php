@@ -17,6 +17,7 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Command\Command;
 use GuzzleHttp\Command\Guzzle\DescriptionInterface;
 use GuzzleHttp\Command\Guzzle\GuzzleClient;
+use GuzzleHttp\Promise\PromiseInterface;
 use RestCord\Override\OverrideInterface;
 
 /**
@@ -56,7 +57,7 @@ class OverriddenGuzzleClient extends GuzzleClient
     public function __construct(
         ClientInterface $client,
         DescriptionInterface $description,
-        callable $responseToResultTransformer = null,
+        ?callable $responseToResultTransformer,
         $category
     ) {
         parent::__construct($client, $description, null, $responseToResultTransformer);
@@ -73,16 +74,22 @@ class OverriddenGuzzleClient extends GuzzleClient
             $result    = $cls::run($this, isset($args[0]) ? $args[0] : [], substr($name, -5) === 'Async');
             $transform = $this->responseToResultTransformer;
             if ($result->getReasonPhrase() !== 'NO CONTENT') {
-                return $transform(
+                return MappedResult::unwrap($transform(
                     $result,
                     null,
                     new Command($name)
-                );
+                ));
             }
 
             return $result;
         }
 
-        return parent::__call($name, $args);
+        $result = parent::__call($name, $args);
+
+        if ($result instanceof PromiseInterface) {
+            return $result->then([MappedResult::class, 'unwrap']);
+        }
+
+        return MappedResult::unwrap($result);
     }
 }
