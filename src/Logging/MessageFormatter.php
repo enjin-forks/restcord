@@ -13,6 +13,8 @@
 
 namespace RestCord\Logging;
 
+use GuzzleHttp\MessageFormatter as GuzzleMessageFormatter;
+use GuzzleHttp\MessageFormatterInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
@@ -20,11 +22,18 @@ use Psr\Http\Message\ResponseInterface;
  * @author Aaron Scherer <aequasi@gmail.com>
  *
  * MessageFormatter Class
+ *
+ * Guzzle 8 made its MessageFormatter final, so this wraps it instead of extending it.
  */
-class MessageFormatter extends \GuzzleHttp\MessageFormatter
+class MessageFormatter implements MessageFormatterInterface
 {
     /**
-     * @var
+     * @var GuzzleMessageFormatter
+     */
+    private $formatter;
+
+    /**
+     * @var string
      */
     private $token;
 
@@ -32,12 +41,12 @@ class MessageFormatter extends \GuzzleHttp\MessageFormatter
      * MessageFormatter constructor.
      *
      * @param string $template
-     * @param        $token
+     * @param string $token
      */
     public function __construct($template, $token)
     {
-        \GuzzleHttp\MessageFormatter::__construct($template);
-        $this->token = $token;
+        $this->formatter = new GuzzleMessageFormatter($template);
+        $this->token     = $token;
     }
 
     /**
@@ -48,7 +57,7 @@ class MessageFormatter extends \GuzzleHttp\MessageFormatter
         ?ResponseInterface $response = null,
         ?\Throwable $error = null
     ): string {
-        $template = parent::format($request, $response, $error);
+        $template = $this->formatter->format($request, $response, $error);
 
         return str_replace($this->token, '<TOKEN>', $template);
     }

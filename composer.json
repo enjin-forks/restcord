@@ -4,8 +4,8 @@
     "type":         "library",
     "require":      {
         "php":                        "^8.0|^8.1",
-        "guzzlehttp/guzzle":          "^7.7",
-        "guzzlehttp/guzzle-services": "^1.4",
+        "guzzlehttp/guzzle":          "^8.1",
+        "guzzlehttp/guzzle-services": "^2.1",
         "monolog/monolog":            "^3.4",
         "netresearch/jsonmapper":     "^1.6",
         "symfony/options-resolver":   "^3.4|^4.4|^5.1|^6.0"
